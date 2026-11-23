@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b08">
+<title>中獎查詢</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<style>
+  .hero { text-align: center; padding: 26px 0 10px; }
+  .hero h1 { font-size: 24px; margin: 0; } .hero .sub { font-size: 34px; font-weight: 900; letter-spacing: .1em; margin-top: 4px; }
+  .search { display: flex; gap: 8px; margin: 14px 0; } .search input { font-size: 22px; letter-spacing: .1em; text-align: center; }
+  .res { text-align: center; padding: 18px; border-radius: 14px; margin-bottom: 14px; }
+  .res.win { background: linear-gradient(180deg, #3d2c0e, #1d150a); border: 1px solid #e6bb58; }
+  .res.win .big { font-size: 30px; font-weight: 900; }
+  .grp { margin-bottom: 14px; } .grp h3 { display: flex; justify-content: space-between; font-size: 17px; margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips span { background: #241c10; border: 1px solid #4d3d20; padding: 5px 10px; border-radius: 8px; font-weight: 700; font-size: 17px; letter-spacing: .04em; }
+  .chips span.me { background: #e6bb58; color: #2a1a02; }
+  .chips span.claimed { opacity: .55; text-decoration: line-through; }
+  .tabs2 { display: flex; gap: 6px; margin: 6px 0 12px; } .tabs2 button { flex: 1; }
+  .logrow { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+</style>
+</head>
+<body class="dark">
+<div class="mobile">
+  <div class="hero"><h1 id="evName" class="goldtext">中獎查詢</h1><div class="sub goldtext">中獎名單</div><div class="muted" id="evDate"></div></div>
+  <div class="search"><input id="num" inputmode="numeric" placeholder="輸入你的號碼" autocomplete="off"><button id="go">查詢</button></div>
+  <div id="result"></div>
+  <div class="tabs2"><button id="t1">中獎名單</button><button id="t2" class="secondary">抽獎紀錄</button></div>
+  <div id="list"></div>
+  <div id="log" class="hide"></div>
+  <p class="muted" style="text-align:center;margin-top:20px" id="upd"></p>
+</div>
+<script>
+'use strict';
+var $ = L.$, el = L.el, EID = L.qs('e'), myNum = '';
+try { myNum = localStorage.getItem('lottery.my.' + EID) || ''; } catch (e) {}
+$('#num').value = myNum;
+
+function load() {
+  return L.api('public.board', { eventId: EID }, { noToken: true }).then(function (b) {
+    $('#evName').textContent = b.event.name; $('#evDate').textContent = (b.event.date || '') + (b.event.rehearsal ? '（目前為彩排結果）' : '');
+    document.title = b.event.name + '｜中獎查詢';
+    var box = $('#list'); box.replaceChildren();
+    if (!b.groups.length) box.append(el('p', { class: 'muted', style: 'text-align:center', text: '還沒有公布的中獎號碼' }));
+    b.groups.forEach(function (g) {
+      box.append(el('div', { class: 'grp panel' }, [el('h3', {}, [el('span', { text: g.prize }), el('span', { class: 'muted', text: g.numbers.length + ' 名 · ' + L.fmtTime(g.last) })]),
+        el('div', { class: 'chips' }, g.numbers.map(function (n) { return el('span', { class: (n.number === myNum ? 'me ' : '') + (n.claimed ? 'claimed' : ''), text: n.number }); }))]));
+    });
+    $('#upd').textContent = '共 ' + b.total + ' 名 · 更新於 ' + L.fmtTime(new Date().toISOString()) + ' · 每 15 秒自動更新';
+    if (myNum) lookup(true);
+  }).catch(function (e) { $('#list').replaceChildren(el('p', { class: 'muted', text: e.message })); });
+}
+function lookup(quiet) {
+  var n = $('#num').value.trim(); if (!n) return;
+  L.api('public.lookup', { eventId: EID, number: n }, { noToken: true }).then(function (r) {
+    myNum = r.number; try { localStorage.setItem('lottery.my.' + EID, myNum); } catch (e) {}
+    $('#num').value = r.number;
+    var box = $('#result');
+    if (r.wins.length) {
+      box.replaceChildren(el('div', { class: 'res win' }, [el('div', { class: 'big goldtext', text: '🎉 恭喜！' + r.number + ' 中獎' })].concat(
+        r.wins.map(function (w) { return el('div', { style: 'font-size:20px;margin-top:6px', text: w.prize + (w.claimed ? '（已領獎）' : '（請持票券至兌獎處領獎）') }); }))));
+    } else if (!quiet) box.replaceChildren(el('div', { class: 'res panel', text: r.number + ' 目前還沒有中獎，繼續加油！' }));
+    else box.replaceChildren();
+  }).catch(function (e) { if (!quiet) L.toast(e.message, 'error'); });
+}
+function loadLog() {
+  return L.api('public.log', { eventId: EID }, { noToken: true }).then(function (list) {
+    var box = $('#log'); box.replaceChildren(el('p', { class: 'muted', text: '每一次抽獎的時間與人數都公開在這裡。' }));
+    list.forEach(function (d) { box.append(el('div', { class: 'logrow' }, [el('span', { class: 'muted', text: L.fmtTime(d.time) }), el('span', { class: 'grow', text: d.prize + ' 抽出 ' + d.count + ' 名' + (d.redraw_for ? '（' + d.redraw_for + ' 棄權重抽）' : '') })])); });
+    if (!list.length) box.append(el('p', { class: 'muted', text: '還沒有抽獎紀錄' }));
+  });
+}
+$('#go').onclick = function () { lookup(false); load(); };
+$('#num').onkeydown = function (e) { if (e.key === 'Enter') $('#go').click(); };
+$('#t1').onclick = function () { $('#list').classList.remove('hide'); $('#log').classList.add('hide'); $('#t1').className = ''; $('#t2').className = 'secondary'; };
+$('#t2').onclick = function () { $('#log').classList.remove('hide'); $('#list').classList.add('hide'); $('#t2').className = ''; $('#t1').className = 'secondary'; loadLog(); };
+if (!EID) document.body.innerHTML = '<div class="mobile"><h2>網址缺少活動代碼</h2></div>';
+else {
+  load();
+  // 三百多人同時開著也不會壓垮後端：15 秒左右更新一次，畫面在背景時暫停
+  (function tick() { setTimeout(function () { if (document.visibilityState === 'visible') load(); tick(); }, 13000 + Math.random() * 4000); })();
+}
+</script>
+</body>
+</html>

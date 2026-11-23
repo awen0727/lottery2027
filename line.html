@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b08">
+<title>LINE 抽獎登記</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<style>
+  .hero { text-align: center; padding: 22px 0 6px; } .hero h1 { font-size: 22px; margin: 0; }
+  .ticket { position: relative; overflow: hidden; text-align: center; padding: 22px 16px; border-radius: 18px; margin: 14px 0;
+    background: linear-gradient(160deg, #3a2a0e, #140f08 60%); border: 2px solid #e6bb58; box-shadow: 0 0 30px rgba(230,187,88,.25); }
+  .ticket .lbl { letter-spacing: .3em; color: #e6c97e; font-size: 14px; }
+  .ticket .no { font-size: 76px; font-weight: 900; letter-spacing: .06em; line-height: 1.1; font-family: Georgia, "Noto Serif TC", serif; }
+  .ticket .who { font-size: 18px; margin-top: 4px; }
+  .ticket .clock { font-variant-numeric: tabular-nums; color: #e6c97e; margin-top: 10px; font-size: 15px; }
+  .ticket::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -80px; background: linear-gradient(90deg, transparent, rgba(255,240,200,.35), transparent);
+    animation: sweep 2.4s linear infinite; transform: skewX(-20deg); }
+  @keyframes sweep { to { left: 110%; } }
+  .ticket.won { border-color: #ffd76a; background: linear-gradient(160deg, #6b4a10, #2a1d08 70%); }
+  .overlay { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: rgba(5,4,2,.92); padding: 24px; }
+  .overlay .t1 { font-size: 22px; color: #e6c97e; letter-spacing: .2em; } .overlay .t2 { font-size: 40px; font-weight: 900; margin: 10px 0; }
+  .overlay .spin { width: 90px; height: 90px; border-radius: 50%; border: 6px solid #3a2e18; border-top-color: #ffd76a; animation: spin 1s linear infinite; margin: 18px 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay.win { background: radial-gradient(circle, #6b4a10, #0d0b08 75%); }
+  .overlay.win .t2 { font-size: 54px; }
+</style>
+</head>
+<body class="dark">
+<div class="mobile">
+  <div class="hero"><h1 class="goldtext" id="evName">抽獎登記</h1><div class="muted" id="evDate"></div></div>
+  <div id="loading" class="panel" style="text-align:center">正在連線 LINE…</div>
+
+  <div id="regView" class="hide">
+    <div class="panel">
+      <h2>登記抽獎</h2>
+      <p class="muted">每個 LINE 帳號只能登記一次。請填寫真實姓名，領獎時會核對本人。</p>
+      <div class="field"><label>姓名</label><input id="name" maxlength="20" autocomplete="name"></div>
+      <div class="field"><label>桌號</label><input id="table" maxlength="10" inputmode="numeric"></div>
+      <button id="regBtn" style="width:100%;font-size:18px;padding:14px">登記並取得號碼</button>
+    </div>
+  </div>
+  <div id="needQr" class="panel hide" style="text-align:center"><h2>請掃描大螢幕上的 QR Code</h2><p class="muted">登記用的 QR Code 只在活動現場的大螢幕顯示，每 30 秒更新一次。</p></div>
+
+  <div id="ticketView" class="hide">
+    <div class="ticket" id="ticket">
+      <div class="lbl">我的抽獎號碼</div>
+      <div class="no goldtext" id="myNo"></div>
+      <div class="who" id="myWho"></div>
+      <div class="clock" id="clock"></div>
+    </div>
+    <div id="wins"></div>
+    <p class="muted" style="text-align:center">抽獎時請開著這個畫面，中獎時手機會跳出通知並震動。<br>號碼下方的時間和光帶會一直變動，截圖無法冒領。</p>
+    <p style="text-align:center"><a id="boardLink">查看完整中獎名單</a></p>
+  </div>
+</div>
+<div class="overlay hide" id="ov"><div class="t1" id="ovT1"></div><div class="t2 goldtext" id="ovT2"></div><div class="spin" id="ovSpin"></div><div id="ovT3"></div>
+  <button class="secondary hide" id="ovClose" style="margin-top:20px">關閉</button></div>
+
+<script>
+'use strict';
+var $ = L.$, el = L.el, EID = L.qs('e'), REG = L.qs('t');
+var idToken = null, me = null, knownWins = 0, watching = null;
+
+function fail(msg) { $('#loading').classList.remove('hide'); $('#loading').textContent = msg; }
+function getToken() {
+  if (L.CFG.DEV) {
+    var id = L.qs('dev');
+    try { id = id || localStorage.getItem('lottery.devline') || Math.random().toString(36).slice(2, 8); localStorage.setItem('lottery.devline', id); } catch (e) {}
+    return Promise.resolve('dev:' + id + ':測試' + id);
+  }
+  return L.api('config', {}, { noToken: true }).then(function (c) {
+    if (!c.liffId) throw new Error('尚未設定 LINE（LIFF）');
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+      s.onload = function () { liff.init({ liffId: c.liffId }).then(function () {
+        if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+        ok(liff.getIDToken());
+      }).catch(no); };
+      s.onerror = function () { no(new Error('無法載入 LINE 元件')); };
+      document.head.append(s);
+    });
+  });
+}
+function call(action, data) {
+  return L.api(action, Object.assign({ eventId: EID, idToken: idToken }, data || {}), { noToken: true }).catch(function (e) {
+    if (/LINE 登入驗證失敗/.test(e.message) && window.liff && liff.isLoggedIn()) { liff.logout(); liff.login({ redirectUri: location.href }); }
+    throw e;
+  });
+}
+
+function showMe(r) {
+  me = r;
+  $('#evName').textContent = r.event.name; $('#evDate').textContent = r.event.date || '';
+  $('#loading').classList.add('hide');
+  if (!r.registered) {
+    $('#ticketView').classList.add('hide');
+    if (!REG) { $('#needQr').classList.remove('hide'); return; }
+    if (!r.reg_open) { fail('目前沒有開放登記'); return; }
+    $('#regView').classList.remove('hide'); $('#needQr').classList.add('hide'); return;
+  }
+  $('#regView').classList.add('hide'); $('#needQr').classList.add('hide'); $('#ticketView').classList.remove('hide');
+  $('#myNo').textContent = r.number;
+  $('#myWho').textContent = r.name + (r.table_no ? '　第 ' + r.table_no + ' 桌' : '') + (r.line_name ? '　（LINE：' + r.line_name + '）' : '');
+  $('#ticket').classList.toggle('won', r.wins.length > 0);
+  var box = $('#wins'); box.replaceChildren();
+  r.wins.forEach(function (w) { box.append(el('div', { class: 'panel', style: 'text-align:center;border-color:#e6bb58' }, [el('div', { style: 'font-size:22px;font-weight:900', class: 'goldtext', text: '🎉 抽中「' + w.prize + '」' }),
+    el('div', { class: 'muted', text: w.claimed ? '已領獎' : '請帶著手機到兌獎處，出示這個畫面領獎' })])); });
+  if (r.wins.length > knownWins) celebrate(r.wins[r.wins.length - 1].prize);
+  knownWins = r.wins.length;
+}
+function celebrate(prize) {
+  $('#ov').className = 'overlay win'; $('#ovT1').textContent = '恭喜中獎'; $('#ovT2').textContent = prize; $('#ovSpin').classList.add('hide');
+  $('#ovT3').textContent = '號碼 ' + me.number + '，請到兌獎處領獎'; $('#ovClose').classList.remove('hide');
+  if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 600]);
+}
+$('#ovClose').onclick = function () { $('#ov').classList.add('hide'); };
+$('#regBtn').onclick = function () {
+  $('#regBtn').disabled = true;
+  call('line.register', { regToken: REG, name: $('#name').value, table: $('#table').value }).then(function (r) { knownWins = r.wins.length; showMe(r); L.toast('登記完成！你的號碼是 ' + r.number); })
+    .catch(function (e) { L.toast(e.message, 'error'); }).then(function () { $('#regBtn').disabled = false; });
+};
+setInterval(function () { $('#clock').textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false }); }, 250);
+
+// 同步大螢幕：抽獎進行中顯示「抽獎中」，揭曉時檢查自己有沒有中
+function watchStage() {
+  L.api('public.stage', { eventId: EID }, { noToken: true }).then(function (s) {
+    if (!me || !me.registered) return;
+    if (s.scene === 'draw' && s.draw && watching !== s.draw.draw_id) {
+      var left = Date.parse(s.draw.reveal_at) - Date.parse(s.server_now);
+      if (left > 800) {
+        watching = s.draw.draw_id;
+        $('#ov').className = 'overlay'; $('#ovT1').textContent = '抽獎中'; $('#ovT2').textContent = s.draw.prize; $('#ovSpin').classList.remove('hide');
+        $('#ovT3').textContent = '請看大螢幕…'; $('#ovClose').classList.add('hide');
+        setTimeout(function () {
+          call('line.me').then(function (r) {
+            var before = knownWins; showMe(r);
+            if (r.wins.length <= before && !$('#ov').classList.contains('win')) { $('#ovT1').textContent = '揭曉'; $('#ovSpin').classList.add('hide'); $('#ovT3').textContent = '這次沒抽中，下一輪再加油！'; setTimeout(function () { $('#ov').classList.add('hide'); }, 2500); }
+          });
+        }, left + 400);
+      } else watching = s.draw.draw_id;
+    }
+  }).catch(function () {}).then(function () { setTimeout(watchStage, document.hidden ? 15000 : 4000 + Math.random() * 3000); });
+}
+
+if (!EID) fail('網址缺少活動代碼');
+else {
+  $('#boardLink').href = L.pageUrl('board.html', EID);
+  getToken().then(function (t) { if (!t) return; idToken = t; return call('line.me').then(function (r) { knownWins = r.wins ? r.wins.length : 0; showMe(r); watchStage();
+    setInterval(function () { if (document.visibilityState === 'visible') call('line.me').then(showMe).catch(function () {}); }, 45000); }); })
+    .catch(function (e) { fail(e.message); });
+}
+</script>
+</body>
+</html>

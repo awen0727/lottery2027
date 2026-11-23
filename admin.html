@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽獎平台 管理後台</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="vendor/qrcode.js"></script>
+</head>
+<body>
+<div class="shell">
+  <!-- 登入 -->
+  <section id="loginView" class="login panel hide">
+    <div class="brand" style="margin-bottom:6px">活動抽獎平台</div>
+    <h1>管理後台登入</h1>
+    <div class="field"><label>管理員密碼</label><input id="pw" type="password" autocomplete="current-password"></div>
+    <button id="loginBtn" style="width:100%">登入</button>
+    <div id="googleBox" class="hide" style="margin-top:16px">
+      <div class="muted" style="text-align:center;margin-bottom:8px">或</div>
+      <div id="gsi"></div>
+    </div>
+  </section>
+
+  <!-- 主畫面 -->
+  <section id="mainView" class="hide">
+    <div class="topbar">
+      <div class="brand">活動抽獎平台</div><span class="pill" id="ver"></span>
+      <div class="grow"></div><span class="muted" id="who"></span>
+      <button class="secondary small" id="logout">登出</button>
+    </div>
+    <div class="layout">
+      <aside>
+        <div class="panel">
+          <h2>活動</h2>
+          <div class="evlist" id="evlist"></div>
+          <button id="newEv" style="width:100%">＋ 新增活動</button>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="showArchived"> 顯示已封存</label>
+        </div>
+      </aside>
+      <main>
+        <div id="empty" class="panel"><h2>請選擇或新增一場活動</h2><p class="muted">每場活動有自己的參加者、獎項、舞台和查榜網址。</p></div>
+        <div id="evView" class="panel hide">
+          <div class="row" style="margin-bottom:10px">
+            <div class="grow"><h1 id="evTitle" style="margin:0"></h1><div class="muted" id="evMeta"></div></div>
+            <span class="pill red hide" id="rehBadge">彩排模式中</span>
+          </div>
+          <nav class="tabs" id="tabs">
+            <button data-tab="settings" class="active">活動設定</button>
+            <button data-tab="entries">參加者</button>
+            <button data-tab="prizes">獎項</button>
+            <button data-tab="links">現場連結</button>
+            <button data-tab="records">中獎與紀錄</button>
+          </nav>
+
+          <!-- 活動設定 -->
+          <div data-pane="settings">
+            <div class="grid2">
+              <div class="field"><label>活動名稱（舞台標題）</label><input id="fName" maxlength="120"></div>
+              <div class="field"><label>活動日期</label><input id="fDate" type="date"></div>
+              <div class="field"><label>舞台副標（例如：幸運大抽獎）</label><input id="fSubtitle" maxlength="60" placeholder="幸運大抽獎"></div>
+              <div class="field"><label>參加方式</label>
+                <select id="fMode"><option value="ticket">票券模式（匯入紙本票號）</option><option value="line">LINE 模式（來賓用 LINE 登記）</option></select></div>
+              <div class="field"><label>同一人能否中多個獎</label>
+                <select id="fRepeat"><option value="once">整場只能中一次</option><option value="allow">可以重複中獎</option></select></div>
+              <div class="field"><label>號碼位數（自動補 0）</label><input id="fWidth" type="number" min="1" max="12"></div>
+              <div class="field"><label>大螢幕一次最多顯示幾個號碼（超過就只顯示查榜提示）</label><input id="fLimit" type="number" min="1" max="500"></div>
+              <div class="field"><label>舞台背景圖網址（留空使用內建黑金背景）</label><input id="fBg" placeholder="https://…/stage-bg.jpg 或 assets/stage-bg.jpg"></div>
+              <div class="field"><label>現場操作密碼（留空表示不修改）</label><input id="fOpPass" type="password" autocomplete="new-password" placeholder="至少 4 個字"></div>
+              <div class="field"><label>可用 Google 帳號登入控制台的 Email（逗號分隔）</label><input id="fOpEmails" placeholder="a@gmail.com, b@gmail.com"></div>
+            </div>
+            <label class="check field" id="notifyRow"><input type="checkbox" id="fNotify"> LINE 模式：中獎時用 LINE 官方帳號通知中獎者</label>
+            <div class="row">
+              <button id="saveEv">儲存設定</button>
+              <button class="secondary" id="dupEv">複製成新活動</button>
+              <button class="danger" id="archiveEv">封存活動</button>
+            </div>
+            <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+            <h2>彩排</h2>
+            <p class="muted">彩排模式下抽出的結果與正式結果完全分開。正式開始前請先關閉彩排，並清除彩排結果。</p>
+            <div class="row">
+              <button class="secondary" id="rehOn">開啟彩排模式</button>
+              <button class="secondary" id="rehOff">關閉彩排模式</button>
+              <button class="danger" id="rehClear">清除所有彩排結果</button>
+            </div>
+          </div>
+
+          <!-- 參加者 -->
+          <div data-pane="entries" class="hide">
+            <div id="ticketImport">
+              <h2>匯入票號</h2>
+              <p class="muted">每行一筆，或用範圍（例如 0001-0330）。也可以用逗號或空白分隔。重複的號碼會自動略過。</p>
+              <textarea id="tText" placeholder="0001-0330"></textarea>
+              <div class="row" style="margin:8px 0 4px">
+                <input type="file" id="tFile" accept=".csv,.txt" style="width:auto">
+                <div class="grow"></div>
+                <button class="secondary" id="tPreview">預覽</button>
+                <button id="tImport" disabled>確認匯入</button>
+              </div>
+              <div id="tResult" class="muted"></div>
+              <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+            </div>
+            <div id="lineInfo" class="warn hide" style="margin-bottom:14px">
+              LINE 模式不需要匯入號碼。活動當天在控制台按「登記 QR Code」，大螢幕會顯示每 30 秒更新一次的 QR Code，來賓掃描後用 LINE 登記就會拿到號碼。
+            </div>
+            <div class="row" style="margin-bottom:8px">
+              <h2 class="grow" style="margin:0">參加者 <span class="muted" id="entCount"></span></h2>
+              <input id="entFilter" placeholder="搜尋號碼或姓名" style="max-width:220px">
+            </div>
+            <div class="row" style="margin-bottom:10px">
+              <input id="exText" placeholder="要排除的號碼（未發出的票、作廢票），可用範圍" class="grow">
+              <button class="secondary small" id="exBtn">排除</button>
+              <button class="secondary small" id="inBtn">取消排除</button>
+            </div>
+            <div class="tablewrap"><table><thead><tr><th>號碼</th><th>姓名</th><th>桌號</th><th>LINE 名稱</th><th>狀態</th></tr></thead><tbody id="entRows"></tbody></table></div>
+            <div class="muted" id="entMore"></div>
+          </div>
+
+          <!-- 獎項 -->
+          <div data-pane="prizes" class="hide">
+            <div class="row" style="margin-bottom:8px"><h2 class="grow" style="margin:0">獎項</h2><span class="muted">順序小的排在前面；現場加碼會自動標示</span></div>
+            <div class="tablewrap"><table><thead><tr><th>順序</th><th>獎項</th><th>名額</th><th>每次抽</th><th>動畫</th><th>贊助</th><th>已抽</th><th></th></tr></thead><tbody id="prRows"></tbody></table></div>
+            <h3 style="margin-top:18px" id="prFormTitle">新增獎項</h3>
+            <div class="grid2">
+              <div class="field"><label>獎項名稱</label><input id="pName" maxlength="60" placeholder="例如：特別獎、500 元獎"></div>
+              <div class="field"><label>總名額</label><input id="pQty" type="number" min="1" value="1"></div>
+              <div class="field"><label>每次抽出人數</label><input id="pPer" type="number" min="1" value="1"></div>
+              <div class="field"><label>順序</label><input id="pSort" type="number" min="0"></div>
+              <div class="field"><label>動畫</label><select id="pAnim"><option value="auto">自動（依人數）</option><option value="slot">號碼滾輪</option><option value="flip">翻牌</option><option value="burst">粒子聚合</option></select></div>
+              <div class="field"><label>贊助人（選填，舞台會顯示致謝）</label><input id="pSponsor" maxlength="60"></div>
+            </div>
+            <label class="check field"><input type="checkbox" id="pBonus"> 這是加碼獎項</label>
+            <div class="row"><button id="pSave">儲存獎項</button><button class="secondary" id="pReset">清空表單</button></div>
+          </div>
+
+          <!-- 現場連結 -->
+          <div data-pane="links" class="hide">
+            <h2>現場要用的網址</h2>
+            <div id="linkRows"></div>
+            <div class="warn" style="margin:10px 0 16px">舞台頁放進 PowerPoint：插入 → 增益集 → 搜尋「Web Viewer」→ 貼上舞台網址。也可以在投影片放一個超連結，按下後用瀏覽器全螢幕（F11）開啟。</div>
+            <h2>查榜 QR Code</h2>
+            <p class="muted">印在桌卡或放進簡報，來賓掃描後就能查詢中獎名單。</p>
+            <div class="row" style="align-items:flex-start">
+              <div class="qrbox" id="qrBoard"></div>
+              <div><button class="secondary" id="qrDl">下載 QR Code 圖檔</button></div>
+            </div>
+          </div>
+
+          <!-- 中獎與紀錄 -->
+          <div data-pane="records" class="hide">
+            <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">中獎名單</h2><button class="secondary" id="expBtn">下載 Excel（CSV）</button></div>
+            <div class="tablewrap"><table><thead><tr><th>時間</th><th>獎項</th><th>號碼</th><th>姓名</th><th>狀態</th><th>領獎</th></tr></thead><tbody id="winRows"></tbody></table></div>
+            <h2 style="margin-top:20px">操作紀錄</h2>
+            <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>內容</th></tr></thead><tbody id="logRows"></tbody></table></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+var api = L.api, $ = L.$, el = L.el, toast = L.toast;
+var boot = null, cur = null, detail = null, editingPrize = null, preview = null, allEntries = [];
+
+function run(fn) { return Promise.resolve().then(fn).catch(function (e) { toast(e.message, 'error'); if (e.expired) showLogin(); }); }
+
+function showLogin() {
+  $('#mainView').classList.add('hide'); $('#loginView').classList.remove('hide');
+  api('config', {}, { noToken: true }).then(function (c) {
+    if (c.googleClientId || L.CFG.DEV) setupGoogle(c.googleClientId);
+  }).catch(function () {});
+}
+function setupGoogle(clientId) {
+  $('#googleBox').classList.remove('hide');
+  var onCred = function (cred) {
+    run(function () { return api('auth.google', { credential: cred }, { noToken: true }).then(function (r) { L.Auth.set(r.token); start(); }); });
+  };
+  if (L.CFG.DEV) {
+    $('#gsi').replaceChildren(el('button', { class: 'secondary', style: 'width:100%', text: '用 Google 帳號登入（本機測試）',
+      onclick: function () { var m = prompt('測試用 Email', 'admin@example.com'); if (m) onCred('dev:' + m); } }));
+    return;
+  }
+  var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client';
+  s.onload = function () {
+    google.accounts.id.initialize({ client_id: clientId, callback: function (r) { onCred(r.credential); } });
+    google.accounts.id.renderButton($('#gsi'), { theme: 'outline', size: 'large', width: 340, text: 'signin_with' });
+  };
+  document.head.append(s);
+}
+$('#loginBtn').onclick = function () {
+  run(function () { return api('auth.login', { password: $('#pw').value }, { noToken: true }).then(function (r) {
+    if (r.role !== 'admin') throw new Error('這組密碼不是管理員密碼');
+    L.Auth.set(r.token); $('#pw').value = ''; start();
+  }); });
+};
+$('#pw').onkeydown = function (e) { if (e.key === 'Enter') $('#loginBtn').click(); };
+$('#logout').onclick = function () { L.Auth.clear(); location.reload(); };
+
+function start() {
+  return run(function () {
+    return api('admin.boot').then(function (b) {
+      boot = b; $('#loginView').classList.add('hide'); $('#mainView').classList.remove('hide');
+      $('#who').textContent = b.who; $('#ver').textContent = b.version;
+      renderEvents();
+      var want = cur && cur.event_id || L.qs('e');
+      if (want && b.events.some(function (e) { return e.event_id === want; })) return select(want);
+    });
+  });
+}
+function renderEvents() {
+  var box = $('#evlist'); box.replaceChildren();
+  var showArch = $('#showArchived').checked;
+  boot.events.filter(function (e) { return showArch || e.status !== 'archived'; }).forEach(function (e) {
+    box.append(el('button', { class: cur && cur.event_id === e.event_id ? 'sel' : '', onclick: function () { run(function () { return select(e.event_id); }); } },
+      [e.name, el('small', { text: (e.date || '未設定日期') + ' · ' + (e.mode === 'line' ? 'LINE 模式' : '票券模式') + (e.status === 'archived' ? ' · 已封存' : '') })]));
+  });
+  if (!box.children.length) box.append(el('p', { class: 'muted', text: '還沒有活動' }));
+}
+$('#showArchived').onchange = renderEvents;
+
+function select(id) {
+  return api('admin.event', { eventId: id }).then(function (d) {
+    detail = d; cur = d.event;
+    history.replaceState(null, '', '?e=' + id);
+    $('#empty').classList.add('hide'); $('#evView').classList.remove('hide');
+    renderEvents(); renderHeader(); fillSettings(); renderPrizes(); renderLinks();
+    var tab = document.querySelector('#tabs .active').dataset.tab;
+    if (tab === 'entries') loadEntries();
+    if (tab === 'records') loadRecords();
+  });
+}
+function renderHeader() {
+  $('#evTitle').textContent = cur.name;
+  $('#evMeta').textContent = (cur.date || '未設定日期') + ' · ' + (cur.mode === 'line' ? 'LINE 模式' : '票券模式') + ' · 參加者 ' + detail.entries +
+    ' 人，可抽 ' + detail.pool + ' 人' + (cur.has_op_pass ? '' : ' · ⚠ 尚未設定現場操作密碼');
+  $('#rehBadge').classList.toggle('hide', !cur.rehearsal);
+  $('#archiveEv').textContent = cur.status === 'archived' ? '取消封存' : '封存活動';
+}
+document.querySelectorAll('#tabs button').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('#tabs button').forEach(function (x) { x.classList.toggle('active', x === b); });
+    document.querySelectorAll('[data-pane]').forEach(function (p) { p.classList.toggle('hide', p.dataset.pane !== b.dataset.tab); });
+    if (b.dataset.tab === 'entries') run(loadEntries);
+    if (b.dataset.tab === 'records') run(loadRecords);
+  };
+});
+
+/* 設定 */
+function fillSettings() {
+  $('#fName').value = cur.name; $('#fDate').value = cur.date || ''; $('#fSubtitle').value = cur.subtitle || '';
+  $('#fMode').value = cur.mode; $('#fRepeat').value = cur.repeat_policy; $('#fWidth').value = cur.ticket_width;
+  $('#fLimit').value = cur.display_limit; $('#fBg').value = cur.bg_url || ''; $('#fOpPass').value = ''; $('#fOpEmails').value = cur.op_emails || '';
+  $('#fNotify').checked = cur.line_notify; $('#notifyRow').classList.toggle('hide', cur.mode !== 'line');
+}
+$('#fMode').onchange = function () { $('#notifyRow').classList.toggle('hide', this.value !== 'line'); };
+function settingsPayload(id) {
+  return { event_id: id, name: $('#fName').value, date: $('#fDate').value, subtitle: $('#fSubtitle').value, mode: $('#fMode').value,
+    repeat_policy: $('#fRepeat').value, ticket_width: Number($('#fWidth').value || 4), display_limit: Number($('#fLimit').value || 50),
+    bg_url: $('#fBg').value, op_password: $('#fOpPass').value, op_emails: $('#fOpEmails').value, line_notify: $('#fNotify').checked };
+}
+$('#saveEv').onclick = function () {
+  run(function () {
+    if ($('#fOpPass').value && $('#fOpPass').value.length < 4) throw new Error('操作密碼至少 4 個字');
+    return api('admin.saveEvent', { event: settingsPayload(cur.event_id) }).then(function () { toast('已儲存'); return start(); });
+  });
+};
+$('#newEv').onclick = function () {
+  var name = prompt('新活動名稱', '2026-2027自強家族新春聯誼');
+  if (!name) return;
+  run(function () { return api('admin.saveEvent', { event: { name: name, mode: 'ticket', ticket_width: 4, display_limit: 50, subtitle: '幸運大抽獎' } })
+    .then(function (ev) { cur = ev; toast('已建立活動，請完成設定並設定現場操作密碼'); return start(); }); });
+};
+$('#dupEv').onclick = function () {
+  var name = prompt('新活動名稱（會複製設定與獎項，不複製參加者和中獎紀錄）', cur.name + '（複製）');
+  if (!name) return;
+  run(function () { return api('admin.duplicateEvent', { eventId: cur.event_id, name: name }).then(function (ev) { cur = ev; toast('已複製'); return start(); }); });
+};
+$('#archiveEv').onclick = function () {
+  var arch = cur.status !== 'archived';
+  if (arch && !confirm('封存後就不能再抽獎，但查榜頁仍可查詢。確定封存？')) return;
+  run(function () { return api('admin.eventStatus', { eventId: cur.event_id, status: arch ? 'archived' : 'active' }).then(start); });
+};
+$('#rehOn').onclick = function () { run(function () { return api('admin.rehearsal', { eventId: cur.event_id, on: true }).then(function () { toast('已開啟彩排模式'); return start(); }); }); };
+$('#rehOff').onclick = function () { run(function () { return api('admin.rehearsal', { eventId: cur.event_id, on: false }).then(function () { toast('已關閉彩排模式，現在抽獎都是正式結果'); return start(); }); }); };
+$('#rehClear').onclick = function () {
+  if (!confirm('確定清除這場活動所有彩排結果？（正式結果不受影響）')) return;
+  run(function () { return api('admin.clearRehearsal', { eventId: cur.event_id }).then(function (r) { toast('已清除 ' + r.cleared + ' 筆彩排結果'); return start(); }); });
+};
+
+/* 參加者 */
+function loadEntries() {
+  var line = cur.mode === 'line';
+  $('#ticketImport').classList.toggle('hide', line); $('#lineInfo').classList.toggle('hide', !line);
+  return api('admin.entries', { eventId: cur.event_id }).then(function (list) { allEntries = list; renderEntries(); });
+}
+function renderEntries() {
+  var f = $('#entFilter').value.trim();
+  var nameCount = {};
+  allEntries.forEach(function (x) { if (x.name) { var k = x.name + '|' + x.table_no; nameCount[k] = (nameCount[k] || 0) + 1; } });
+  var list = allEntries.filter(function (x) { return !f || x.number.indexOf(f) >= 0 || (x.name || '').indexOf(f) >= 0; });
+  $('#entCount').textContent = '（共 ' + allEntries.length + ' 人）';
+  var tb = $('#entRows'); tb.replaceChildren();
+  list.slice(0, 500).forEach(function (x) {
+    var dup = x.name && nameCount[x.name + '|' + x.table_no] > 1;
+    tb.append(el('tr', {}, [el('td', { text: x.number }), el('td', {}, [x.name || '', dup ? el('span', { class: 'pill red', text: ' 同名同桌', style: 'margin-left:6px' }) : null]),
+      el('td', { text: x.table_no }), el('td', { text: x.line_name }),
+      el('td', {}, [x.excluded ? el('span', { class: 'pill red', text: '已排除' }) : null, x.won ? el('span', { class: 'pill green', text: '中 ' + x.won }) : null,
+        cur.mode === 'line' ? el('button', { class: 'secondary small', style: 'margin-left:6px', text: x.excluded ? '恢復' : '排除',
+          onclick: function () { run(function () { return api('admin.exclude', { eventId: cur.event_id, entryId: x.entry_id, excluded: !x.excluded }).then(loadEntries); }); } }) : null])]));
+  });
+  $('#entMore').textContent = list.length > 500 ? '只顯示前 500 筆，請用搜尋' : '';
+}
+$('#entFilter').oninput = renderEntries;
+$('#tFile').onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  f.text().then(function (t) { $('#tText').value = t.split(/\r?\n/).map(function (l) { return l.split(',')[0]; }).join('\n'); preview = null; $('#tImport').disabled = true; });
+};
+$('#tText').oninput = function () { preview = null; $('#tImport').disabled = true; };
+$('#tPreview').onclick = function () {
+  run(function () { return api('admin.importTickets', { eventId: cur.event_id, text: $('#tText').value, dryRun: true }).then(function (r) {
+    preview = r; $('#tImport').disabled = !r.add;
+    $('#tResult').textContent = '將新增 ' + r.add + ' 筆（例：' + r.sample.join('、') + (r.add > 10 ? '…' : '') + '）' +
+      (r.duplicates ? '；略過重複 ' + r.duplicates + ' 筆' : '');
+  }); });
+};
+$('#tImport').onclick = function () {
+  run(function () { return api('admin.importTickets', { eventId: cur.event_id, text: $('#tText').value }).then(function (r) {
+    toast('已匯入 ' + r.added + ' 筆'); $('#tText').value = ''; $('#tResult').textContent = ''; $('#tImport').disabled = true;
+    return select(cur.event_id).then(loadEntries);
+  }); });
+};
+function exclude(flag) {
+  run(function () { return api('admin.exclude', { eventId: cur.event_id, text: $('#exText').value, excluded: flag }).then(function (r) {
+    toast((flag ? '已排除 ' : '已恢復 ') + r.changed + ' 筆'); $('#exText').value = ''; return select(cur.event_id).then(loadEntries);
+  }); });
+}
+$('#exBtn').onclick = function () { exclude(true); };
+$('#inBtn').onclick = function () { exclude(false); };
+
+/* 獎項 */
+var ANIM = { auto: '自動', slot: '滾輪', flip: '翻牌', burst: '粒子' };
+function renderPrizes() {
+  var tb = $('#prRows'); tb.replaceChildren();
+  detail.prizes.forEach(function (p) {
+    tb.append(el('tr', {}, [el('td', { text: p.sort_order }),
+      el('td', {}, [p.name, p.is_bonus ? el('span', { class: 'pill', style: 'margin-left:6px', text: '加碼' }) : null]),
+      el('td', { text: p.quantity }), el('td', { text: p.per_draw }), el('td', { text: ANIM[p.animation] || '自動' }), el('td', { text: p.sponsor || '' }),
+      el('td', { text: p.drawn + ' / ' + p.quantity }),
+      el('td', {}, [el('button', { class: 'secondary small', text: '修改', onclick: function () { editPrize(p); } }), ' ',
+        el('button', { class: 'danger small', text: '刪除', onclick: function () {
+          if (!confirm('刪除「' + p.name + '」？')) return;
+          run(function () { return api('admin.deletePrize', { eventId: cur.event_id, prizeId: p.prize_id }).then(function () { toast('已刪除'); return select(cur.event_id); }); });
+        } })])]));
+  });
+  if (!detail.prizes.length) tb.append(el('tr', {}, [el('td', { colspan: 8, class: 'muted', text: '還沒有獎項' })]));
+  if (!editingPrize) resetPrize();
+}
+function editPrize(p) {
+  editingPrize = p.prize_id; $('#prFormTitle').textContent = '修改：' + p.name;
+  $('#pName').value = p.name; $('#pQty').value = p.quantity; $('#pPer').value = p.per_draw; $('#pSort').value = p.sort_order;
+  $('#pAnim').value = p.animation; $('#pSponsor').value = p.sponsor || ''; $('#pBonus').checked = p.is_bonus;
+  $('#pName').focus();
+}
+function resetPrize() {
+  editingPrize = null; $('#prFormTitle').textContent = '新增獎項';
+  $('#pName').value = ''; $('#pQty').value = 1; $('#pPer').value = 1; $('#pAnim').value = 'auto'; $('#pSponsor').value = ''; $('#pBonus').checked = false;
+  $('#pSort').value = (detail ? detail.prizes.reduce(function (m, p) { return Math.max(m, p.sort_order); }, 0) : 0) + 10;
+}
+$('#pReset').onclick = resetPrize;
+$('#pSave').onclick = function () {
+  run(function () { return api('admin.savePrize', { eventId: cur.event_id, prize: { prize_id: editingPrize, name: $('#pName').value, quantity: Number($('#pQty').value),
+    per_draw: Number($('#pPer').value), sort_order: Number($('#pSort').value), animation: $('#pAnim').value, sponsor: $('#pSponsor').value, is_bonus: $('#pBonus').checked } })
+    .then(function () { toast('獎項已儲存'); editingPrize = null; return select(cur.event_id); }); });
+};
+
+/* 連結 */
+function renderLinks() {
+  var id = cur.event_id;
+  var links = [['舞台（大螢幕）', L.pageUrl('stage.html', id)], ['現場控制台', L.pageUrl('console.html', id)], ['查榜頁', L.pageUrl('board.html', id)]];
+  if (cur.mode === 'line') links.push(['LINE 登記頁', L.pageUrl('line.html', id) + '　（來賓掃大螢幕的 QR Code 進入，不需另外發）']);
+  var box = $('#linkRows'); box.replaceChildren();
+  links.forEach(function (l) {
+    var url = l[1].split('　')[0];
+    var inp = el('input', { value: url, readonly: true });
+    box.append(el('div', { class: 'linkrow' }, [el('strong', { text: l[0] }), inp,
+      el('div', { class: 'row' }, [el('button', { class: 'secondary small', text: '複製', onclick: function () { navigator.clipboard.writeText(url).then(function () { toast('已複製'); }); } }),
+        el('a', { class: 'btn secondary', style: 'padding:5px 10px;font-size:13px', href: url, target: '_blank', text: '開啟' })])]));
+  });
+  L.qr($('#qrBoard'), L.pageUrl('board.html', id), 220);
+}
+$('#qrDl').onclick = function () {
+  var img = $('#qrBoard img') || $('#qrBoard canvas');
+  var src = img.tagName === 'CANVAS' ? img.toDataURL() : img.src;
+  var a = el('a', { href: src, download: cur.name + '-查榜QR.png' }); document.body.append(a); a.click(); a.remove();
+};
+
+/* 紀錄 */
+function loadRecords() {
+  return Promise.all([api('admin.export', { eventId: cur.event_id }), api('admin.logs', { eventId: cur.event_id })]).then(function (r) {
+    var tb = $('#winRows'); tb.replaceChildren();
+    r[0].slice().reverse().forEach(function (w) {
+      tb.append(el('tr', {}, [el('td', { text: L.fmtTime(w.time) }), el('td', { text: w.prize }), el('td', { text: w.number }), el('td', { text: w.name }),
+        el('td', {}, [el('span', { class: 'pill ' + (w.status === '有效' ? 'green' : 'red'), text: w.status })]), el('td', { text: w.claimed_at ? L.fmtTime(w.claimed_at) : '' })]));
+    });
+    if (!r[0].length) tb.append(el('tr', {}, [el('td', { colspan: 6, class: 'muted', text: '還沒有中獎紀錄' })]));
+    var lb = $('#logRows'); lb.replaceChildren();
+    r[1].forEach(function (x) { lb.append(el('tr', {}, [el('td', { text: new Date(x.created_at).toLocaleString('zh-TW') }), el('td', { text: x.actor }), el('td', { text: x.action }), el('td', { text: x.detail })])); });
+  });
+}
+$('#expBtn').onclick = function () {
+  run(function () { return api('admin.export', { eventId: cur.event_id }).then(function (list) {
+    var rows = [['時間', '獎項', '號碼', '姓名', '狀態', '領獎時間', '領獎經手人']].concat(list.map(function (w) {
+      return [new Date(w.time).toLocaleString('zh-TW'), w.prize, w.number, w.name, w.status, w.claimed_at ? new Date(w.claimed_at).toLocaleString('zh-TW') : '', w.claimed_by]; }));
+    L.download(cur.name + '-中獎名單.csv', L.csv(rows), 'text/csv;charset=utf-8');
+  }); });
+};
+
+if (L.Auth.token()) start(); else showLogin();
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽獎舞台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Noto+Serif+TC:wght@700;900&family=Playfair+Display:wght@900&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="vendor/qrcode.js"></script>
+<link rel="stylesheet" href="stage.css">
+</head>
+<body>
+<div id="stage">
+  <!-- 背景 -->
+  <div id="bg">
+    <img id="bgImg" class="hide" alt="">
+    <div id="bgDefault">
+      <div class="beam b1"></div><div class="beam b2"></div><div class="beam b3"></div><div class="beam b4"></div>
+      <div class="curtain left"></div><div class="curtain right"></div>
+      <div class="floor"></div><div class="carpet"></div>
+      <div class="podium p1"></div><div class="podium p2"></div>
+      <div class="lamp" style="left:300px"></div><div class="lamp" style="left:560px"></div><div class="lamp" style="left:1340px"></div><div class="lamp" style="left:1600px"></div>
+    </div>
+  </div>
+  <canvas id="fx" width="1920" height="1080"></canvas>
+
+  <!-- 標題 -->
+  <header id="head">
+    <svg class="crown" viewBox="0 0 120 70"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e2b54e"/><stop offset="1" stop-color="#9c6b16"/></linearGradient></defs>
+      <path d="M8 60 L14 18 L38 42 L60 6 L82 42 L106 18 L112 60 Z" fill="url(#gg)" stroke="#fff3c4" stroke-width="1.5"/><rect x="8" y="58" width="104" height="10" rx="3" fill="url(#gg)"/>
+      <circle cx="60" cy="6" r="5" fill="#fff3c4"/><circle cx="14" cy="18" r="4" fill="#fff3c4"/><circle cx="106" cy="18" r="4" fill="#fff3c4"/></svg>
+    <div class="titleRow"><span class="laurel l"></span><h1 id="title" class="gold"></h1><span class="laurel r"></span></div>
+    <div class="orn"><i></i><b>❖</b><i></i></div>
+  </header>
+
+  <!-- 畫面 -->
+  <main id="scenes">
+    <section id="sIdle" class="scene">
+      <div class="ribbon big"><span id="idleSub">幸運大抽獎</span></div>
+      <div class="tagline"><i></i>LUCKY DRAW<i></i></div>
+      <div class="frame"><div class="plate idle"><span class="gold shimmer" id="idleText">抽獎即將開始</span></div></div>
+    </section>
+
+    <section id="sDraw" class="scene hide">
+      <div class="redraw hide" id="redrawTag">棄權重抽</div>
+      <div class="ribbon"><span id="prizeName"></span></div>
+      <div class="tagline" id="drawTag"><i></i><span id="drawTagText">幸運揭曉</span><i></i></div>
+      <div class="sponsorCard hide" id="sponsorCard">
+        <div class="thanks">感謝</div>
+        <div class="who gold" id="sponsorName"></div>
+        <div class="what" id="sponsorWhat"></div>
+      </div>
+      <div class="frame" id="drawFrame"><div id="plates"></div></div>
+      <div class="hiddenMsg hide" id="hiddenMsg">
+        <div class="hm1"><span id="hmPrize"></span> <span id="hmCount"></span> 名已開出</div>
+        <div class="row2"><div class="qrwrap" id="hmQr"></div><div class="hm2">請掃描 QR Code<br>查詢中獎號碼</div></div>
+      </div>
+      <div class="pager hide" id="pager"></div>
+      <div class="congrats hide" id="congrats"><span class="lau l"></span><div class="cband">CONGRATULATIONS</div><span class="lau r"></span><div class="star">★</div></div>
+    </section>
+
+    <section id="sBoard" class="scene hide">
+      <div class="ribbon"><span>中獎名單查詢</span></div>
+      <div class="row2 boardRow"><div class="qrwrap big" id="boardQr"></div>
+        <div class="boardTxt"><div class="gold bt1">掃描 QR Code</div><div class="bt2">輸入號碼即可查詢<br>也能看到完整中獎名單</div></div></div>
+    </section>
+
+    <section id="sRegister" class="scene hide">
+      <div class="ribbon"><span>掃描加入抽獎</span></div>
+      <div class="row2 boardRow"><div class="qrwrap big" id="regQr"></div>
+        <div class="boardTxt"><div class="gold bt1">用 LINE 掃描登記</div><div class="bt2">每個 LINE 帳號登記一次<br>就會拿到你的抽獎號碼</div>
+          <div class="regCount">已登記 <b id="regCount">0</b> 人</div><div class="bt3" id="regTimer"></div></div></div>
+    </section>
+
+    <section id="sSponsors" class="scene hide">
+      <div class="ribbon"><span>感謝贊助</span></div>
+      <div class="sponsorList" id="sponsorList"></div>
+    </section>
+  </main>
+
+  <div id="rehBadge" class="hide">彩排</div>
+  <div id="offline" class="hide">連線中斷，重新連線中…</div>
+</div>
+<button id="soundBtn">🔈 點一下開啟音效</button>
+
+<script src="stage.js"></script>
+</body>
+</html>

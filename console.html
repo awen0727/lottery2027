@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0b08">
+<title>現場控制台</title>
+<link rel="stylesheet" href="app.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<style>
+  .hd { position: sticky; top: 0; z-index: 5; background: rgba(13,11,8,.92); backdrop-filter: blur(8px); padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .hd .name { font-weight: 800; font-size: 17px; }
+  .prize { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+    padding: 12px 14px; border-radius: 12px; margin-bottom: 8px; font-weight: 600; }
+  .prize.sel { border-color: var(--gold-2); box-shadow: 0 0 0 2px rgba(233,196,106,.35); }
+  .prize.done { opacity: .45; }
+  .prize .r { margin-left: auto; font-weight: 500; font-size: 13px; color: var(--muted); text-align: right; }
+  .drawbox { position: sticky; bottom: 64px; background: linear-gradient(180deg, rgba(13,11,8,0), #0d0b08 25%); padding: 18px 0 8px; }
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px; }
+  .stepper button { width: 48px; height: 48px; font-size: 24px; padding: 0; border-radius: 50%; }
+  .stepper .n { font-size: 30px; font-weight: 800; min-width: 70px; text-align: center; }
+  .bigdraw { width: 100%; font-size: 24px; padding: 18px; border-radius: 16px; letter-spacing: .2em;
+    background: linear-gradient(180deg, #ffe6a3, #d6a23f 50%, #a7741a); color: #3a2304; border: 0; box-shadow: 0 6px 24px rgba(214,162,63,.35); }
+  .tabbar { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #120f0a; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
+  .tabbar button { flex: 1; background: none; border: 0; color: var(--muted); padding: 12px 0 14px; border-radius: 0; font-weight: 600; }
+  .tabbar button.active { color: var(--gold-2); }
+  .scene { display: block; width: 100%; margin-bottom: 10px; padding: 16px; font-size: 17px; text-align: left; }
+  .scene small { display: block; font-weight: 400; font-size: 13px; opacity: .8; }
+  .scene.on { box-shadow: 0 0 0 2px var(--gold-2); }
+  .nums { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .nums span { background: #2a2214; border: 1px solid #5a4724; padding: 4px 10px; border-radius: 8px; font-weight: 700; letter-spacing: .05em; }
+  .wrow { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .wrow .num { font-weight: 800; font-size: 18px; min-width: 70px; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; display: flex; align-items: flex-end; }
+  .sheet .in { background: #17130d; width: 100%; max-width: 560px; margin: 0 auto; border-radius: 18px 18px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); border: 1px solid var(--line); }
+  .result { border: 1px solid #6b5426; background: #1d170e; }
+</style>
+</head>
+<body class="dark">
+<section id="loginView" class="mobile hide">
+  <h1 class="goldtext" style="font-size:26px;margin-top:8vh" id="lgTitle">現場控制台</h1>
+  <p class="muted" id="lgEvent"></p>
+  <div class="field"><label>現場操作密碼</label><input id="pw" type="password" autocomplete="current-password"></div>
+  <button id="loginBtn" style="width:100%">登入</button>
+  <div id="googleBox" class="hide" style="margin-top:14px"><div id="gsi"></div></div>
+</section>
+
+<section id="mainView" class="hide">
+  <div class="hd">
+    <div class="row"><div class="name grow" id="evName"></div><span class="pill red hide" id="rehBadge">彩排</span></div>
+    <div class="muted" id="evMeta"></div>
+  </div>
+  <div class="mobile">
+    <!-- 抽獎 -->
+    <div data-pane="draw">
+      <div class="row" style="margin-bottom:10px"><h2 class="grow" style="margin:0">選擇獎項</h2>
+        <button class="secondary small" id="bonusBtn">＋ 加碼獎項</button></div>
+      <div id="prizeList"></div>
+      <div id="lastResult"></div>
+      <div class="drawbox" id="drawBox">
+        <div class="muted" style="text-align:center" id="selInfo">請先選擇獎項</div>
+        <div class="stepper"><button class="secondary" id="minus">−</button><div class="n" id="cnt">1</div><button class="secondary" id="plus">＋</button></div>
+        <button class="bigdraw" id="drawBtn" disabled>抽 獎</button>
+      </div>
+    </div>
+    <!-- 舞台 -->
+    <div data-pane="stage" class="hide">
+      <h2>大螢幕畫面</h2>
+      <p class="muted">抽完獎後大螢幕會停在中獎畫面，要按下面的按鈕才會切換。</p>
+      <button class="scene secondary" data-scene="idle">待機畫面<small>顯示活動標題與「幸運大抽獎」</small></button>
+      <button class="scene secondary" data-scene="draw">回到最近一次抽獎<small>重新顯示最近一次的中獎號碼</small></button>
+      <button class="scene secondary" data-scene="board">查榜 QR Code<small>請來賓掃描查詢中獎名單</small></button>
+      <button class="scene secondary" data-scene="sponsors">贊助芳名錄<small>列出所有贊助與加碼</small></button>
+      <div id="lineScenes" class="hide">
+        <h2 style="margin-top:18px">LINE 登記</h2>
+        <button class="scene secondary" data-scene="register">登記 QR Code<small>大螢幕顯示每 30 秒更新的 QR Code，同時開放登記</small></button>
+        <div class="row"><button class="secondary grow" id="regOpen">開放登記</button><button class="danger grow" id="regClose">關閉登記</button></div>
+        <p class="muted" id="regInfo"></p>
+      </div>
+    </div>
+    <!-- 兌獎 -->
+    <div data-pane="claim" class="hide">
+      <h2>兌獎</h2>
+      <div class="row"><input id="cNum" inputmode="numeric" placeholder="輸入號碼" class="grow" style="font-size:20px"><button id="cFind">查詢</button></div>
+      <div id="cResult" style="margin-top:12px"></div>
+    </div>
+    <!-- 紀錄 -->
+    <div data-pane="log" class="hide">
+      <h2>最近的抽獎</h2>
+      <p class="muted">中獎者不在場時，可以按「棄權重抽」，原本的紀錄會保留並標示棄權。</p>
+      <div id="drawLog"></div>
+    </div>
+  </div>
+  <nav class="tabbar" id="tabbar">
+    <button data-tab="draw" class="active">抽獎</button><button data-tab="stage">舞台</button><button data-tab="claim">兌獎</button><button data-tab="log">紀錄</button>
+  </nav>
+</section>
+
+<div class="sheet hide" id="bonusSheet"><div class="in">
+  <h2>新增加碼獎項</h2>
+  <div class="field"><label>獎項名稱</label><input id="bName" placeholder="例如：加碼 2,000 元"></div>
+  <div class="grid2" style="grid-template-columns:1fr 1fr">
+    <div class="field"><label>名額</label><input id="bQty" type="number" inputmode="numeric" min="1" value="1"></div>
+    <div class="field"><label>每次抽</label><input id="bPer" type="number" inputmode="numeric" min="1" placeholder="全部一次抽"></div>
+  </div>
+  <div class="field"><label>贊助人（選填，舞台會先顯示致謝畫面）</label><input id="bSponsor" placeholder="例如：王理事長"></div>
+  <div class="row"><button class="secondary grow" id="bCancel">取消</button><button class="grow" id="bSave">新增並選取</button></div>
+</div></div>
+
+<script>
+'use strict';
+var api = L.api, $ = L.$, el = L.el, toast = L.toast;
+var EID = L.qs('e');
+L.Auth.key = 'lottery.op.' + EID;
+var state = null, selected = null, count = 1, busy = false, lastDraw = null;
+
+function run(fn) { return Promise.resolve().then(fn).catch(function (e) { toast(e.message, 'error'); if (e.expired) showLogin(); }); }
+if (!EID) document.body.innerHTML = '<div class="mobile"><h2>網址缺少活動代碼</h2><p>請從管理後台的「現場連結」開啟控制台。</p></div>';
+
+function showLogin() {
+  $('#mainView').classList.add('hide'); $('#loginView').classList.remove('hide');
+  api('public.stage', { eventId: EID }, { noToken: true }).then(function (s) { $('#lgEvent').textContent = s.event.name; }).catch(function (e) { $('#lgEvent').textContent = e.message; });
+  api('config', {}, { noToken: true }).then(function (c) {
+    if (!c.googleClientId && !L.CFG.DEV) return;
+    $('#googleBox').classList.remove('hide');
+    var onCred = function (cred) { run(function () { return api('auth.google', { credential: cred, eventId: EID }, { noToken: true }).then(function (r) { L.Auth.set(r.token); start(); }); }); };
+    if (L.CFG.DEV) { $('#gsi').replaceChildren(el('button', { class: 'secondary', style: 'width:100%', text: '用 Google 帳號登入（本機測試）', onclick: function () { var m = prompt('Email', 'admin@example.com'); if (m) onCred('dev:' + m); } })); return; }
+    var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client';
+    s.onload = function () { google.accounts.id.initialize({ client_id: c.googleClientId, callback: function (r) { onCred(r.credential); } }); google.accounts.id.renderButton($('#gsi'), { theme: 'filled_black', size: 'large', width: 320 }); };
+    document.head.append(s);
+  }).catch(function () {});
+}
+$('#loginBtn').onclick = function () {
+  run(function () { return api('auth.login', { password: $('#pw').value, eventId: EID }, { noToken: true }).then(function (r) { L.Auth.set(r.token); $('#pw').value = ''; start(); }); });
+};
+$('#pw').onkeydown = function (e) { if (e.key === 'Enter') $('#loginBtn').click(); };
+
+function start() {
+  return run(function () { return refresh().then(function () { $('#loginView').classList.add('hide'); $('#mainView').classList.remove('hide'); }); });
+}
+function refresh() {
+  return api('op.state', { eventId: EID }).then(function (s) { state = s; render(); });
+}
+setInterval(function () { if (state && !busy && document.visibilityState === 'visible') refresh().catch(function () {}); }, 8000);
+
+function render() {
+  var ev = state.event;
+  $('#evName').textContent = ev.name;
+  $('#evMeta').textContent = (ev.mode === 'line' ? 'LINE 模式 · 已登記 ' + state.entries + ' 人' : '票券模式 · 共 ' + state.entries + ' 張') + ' · 可抽 ' + state.pool + ' 人 · ' + state.who;
+  $('#rehBadge').classList.toggle('hide', !ev.rehearsal);
+  $('#lineScenes').classList.toggle('hide', ev.mode !== 'line');
+  $('#regInfo').textContent = ev.mode === 'line' ? (ev.reg_open ? '目前開放登記中' : '目前關閉登記') : '';
+  document.querySelectorAll('[data-scene]').forEach(function (b) { b.classList.toggle('on', b.dataset.scene === state.stage.scene); });
+  // 獎項
+  var box = $('#prizeList'); box.replaceChildren();
+  var list = state.prizes.slice().sort(function (a, b) { return (a.remaining ? 0 : 1) - (b.remaining ? 0 : 1) || (b.is_bonus - a.is_bonus) || a.sort_order - b.sort_order; });
+  list.forEach(function (p) {
+    box.append(el('button', { class: 'prize' + (selected === p.prize_id ? ' sel' : '') + (p.remaining ? '' : ' done'), onclick: function () { choose(p); } },
+      [el('span', {}, [p.name, p.is_bonus ? el('span', { class: 'pill', style: 'margin-left:6px', text: '加碼' }) : null,
+        p.sponsor ? el('div', { class: 'muted', style: 'font-weight:400', text: '贊助：' + p.sponsor }) : null]),
+       el('span', { class: 'r' }, [p.remaining ? '剩 ' + p.remaining + ' / ' + p.quantity : '已抽完', el('br'), p.remaining ? '每次 ' + p.per_draw + ' 名' : ''])]));
+  });
+  if (!list.length) box.append(el('p', { class: 'muted', text: '還沒有獎項，請到管理後台新增，或按右上角「加碼獎項」。' }));
+  var sel = state.prizes.filter(function (p) { return p.prize_id === selected; })[0];
+  if (sel && !sel.remaining) selected = null, sel = null;
+  if (sel) count = Math.max(1, Math.min(count, sel.remaining));
+  updateDrawBox(sel);
+  renderLog();
+}
+function choose(p) {
+  if (!p.remaining) return toast('這個獎項已經抽完了');
+  selected = p.prize_id; count = Math.min(p.per_draw, p.remaining); render();
+}
+function updateDrawBox(sel) {
+  $('#cnt').textContent = count;
+  $('#selInfo').textContent = sel ? '「' + sel.name + '」這次抽 ' + count + ' 名（剩 ' + sel.remaining + ' 名）' : '請先選擇獎項';
+  $('#drawBtn').disabled = !sel || busy;
+  $('#minus').disabled = !sel || count <= 1; $('#plus').disabled = !sel || count >= sel.remaining;
+}
+$('#minus').onclick = function () { count--; render(); };
+$('#plus').onclick = function () { count++; render(); };
+$('#drawBtn').onclick = function () {
+  var sel = state.prizes.filter(function (p) { return p.prize_id === selected; })[0];
+  if (!sel || busy) return;
+  busy = true; updateDrawBox(sel); $('#drawBtn').textContent = '抽獎中…';
+  var key = L.uid();
+  var attempt = function (n) {
+    // 網路不穩時用同一個 requestKey 重送，後端會回傳同一筆結果，不會重抽
+    return api('op.draw', { eventId: EID, prizeId: sel.prize_id, count: count, requestKey: key }).catch(function (e) {
+      if (n < 2 && /fetch|network|Failed/i.test(e.message)) return attempt(n + 1);
+      throw e;
+    });
+  };
+  run(function () {
+    return attempt(0).then(function (r) {
+      lastDraw = { prize: sel.name, numbers: r.numbers, reveal_at: r.reveal_at };
+      showResult(); if (navigator.vibrate) navigator.vibrate(60);
+      return refresh();
+    });
+  }).then(function () { busy = false; $('#drawBtn').textContent = '抽 獎'; render(); });
+};
+function showResult() {
+  if (!lastDraw) return;
+  var box = $('#lastResult');
+  var nums = el('div', { class: 'nums' }, lastDraw.numbers.map(function (n) { return el('span', { text: n }); }));
+  box.replaceChildren(el('div', { class: 'panel result' }, [el('strong', { text: '剛剛抽出：' + lastDraw.prize + '（' + lastDraw.numbers.length + ' 名）' }),
+    el('div', { class: 'muted', text: '大螢幕正在播放動畫，號碼只有你看得到，請等揭曉。' }), nums]));
+}
+
+/* 加碼 */
+$('#bonusBtn').onclick = function () { $('#bonusSheet').classList.remove('hide'); $('#bName').focus(); };
+$('#bCancel').onclick = function () { $('#bonusSheet').classList.add('hide'); };
+$('#bSave').onclick = function () {
+  var q = Number($('#bQty').value), per = Math.min(q, Number($('#bPer').value) || q);
+  run(function () { return api('op.quickPrize', { eventId: EID, prize: { name: $('#bName').value, quantity: q, per_draw: per, sponsor: $('#bSponsor').value } })
+    .then(function (r) { $('#bonusSheet').classList.add('hide'); $('#bName').value = ''; $('#bQty').value = 1; $('#bPer').value = ''; $('#bSponsor').value = '';
+      selected = r.prize_id; count = per; toast('已新增加碼獎項'); return refresh(); }); });
+};
+
+/* 舞台 */
+document.querySelectorAll('[data-scene]').forEach(function (b) {
+  b.onclick = function () { run(function () { return api('op.stage', { eventId: EID, scene: b.dataset.scene }).then(function () { toast('大螢幕已切換'); return refresh(); }); }); };
+});
+$('#regOpen').onclick = function () { run(function () { return api('op.registration', { eventId: EID, open: true }).then(refresh); }); };
+$('#regClose').onclick = function () { if (confirm('關閉後就不能再登記，確定？')) run(function () { return api('op.registration', { eventId: EID, open: false }).then(refresh); }); };
+
+/* 兌獎 */
+$('#cFind').onclick = findClaim;
+$('#cNum').onkeydown = function (e) { if (e.key === 'Enter') findClaim(); };
+function findClaim() {
+  run(function () { return api('op.claimFind', { eventId: EID, number: $('#cNum').value }).then(function (list) {
+    var box = $('#cResult'); box.replaceChildren();
+    if (!list.length) return box.append(el('div', { class: 'panel', text: '這個號碼沒有中獎（或還沒揭曉）。' }));
+    list.forEach(function (w) {
+      box.append(el('div', { class: 'panel' }, [el('div', { style: 'font-size:22px;font-weight:800', text: w.number + '　' + w.prize }),
+        w.name ? el('div', { text: '登記姓名：' + w.name }) : null,
+        w.claimed_at ? el('div', { class: 'pill green', text: '已於 ' + L.fmtTime(w.claimed_at) + ' 領獎（' + w.claimed_by + '）' }) : el('div', { class: 'pill red', text: '尚未領獎' }),
+        el('div', { class: 'row', style: 'margin-top:10px' }, [w.claimed_at
+          ? el('button', { class: 'secondary', text: '取消領獎標記', onclick: function () { run(function () { return api('op.claimMark', { eventId: EID, winnerId: w.winner_id, undo: true }).then(findClaim); }); } })
+          : el('button', { text: '標記已領獎', onclick: function () { run(function () { return api('op.claimMark', { eventId: EID, winnerId: w.winner_id }).then(function () { toast('已標記領獎'); findClaim(); }); }); } })])]));
+    });
+  }); });
+}
+
+/* 紀錄 */
+function renderLog() {
+  var box = $('#drawLog'); box.replaceChildren();
+  state.draws.forEach(function (d) {
+    var p = el('div', { class: 'panel' }, [el('div', { class: 'row' }, [el('strong', { class: 'grow', text: d.prize + ' × ' + d.count + (d.replaces ? '（重抽）' : '') }), el('span', { class: 'muted', text: L.fmtTime(d.created_at) })])]);
+    d.winners.forEach(function (w) {
+      p.append(el('div', { class: 'wrow' }, [el('span', { class: 'num', text: w.number }), el('span', { class: 'grow muted', text: w.name || '' }),
+        w.status === 'forfeit' ? el('span', { class: 'pill red', text: '棄權' }) : w.claimed ? el('span', { class: 'pill green', text: '已領' }) :
+          el('button', { class: 'danger small', text: '棄權重抽', onclick: function () {
+            if (!confirm('號碼 ' + w.number + ' 棄權，並從剩下的人重抽 1 名？')) return;
+            run(function () { return api('op.forfeit', { eventId: EID, winnerId: w.winner_id }).then(function (r) {
+              lastDraw = { prize: d.prize + '（重抽）', numbers: r.numbers, reveal_at: r.reveal_at }; toast('已重抽，請看大螢幕'); setTab('draw'); showResult(); return refresh(); }); });
+          } })]));
+    });
+    box.append(p);
+  });
+  if (!state.draws.length) box.append(el('p', { class: 'muted', text: '還沒有抽獎紀錄' }));
+}
+
+function setTab(t) {
+  document.querySelectorAll('#tabbar button').forEach(function (b) { b.classList.toggle('active', b.dataset.tab === t); });
+  document.querySelectorAll('[data-pane]').forEach(function (p) { p.classList.toggle('hide', p.dataset.pane !== t); });
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabbar button').forEach(function (b) { b.onclick = function () { setTab(b.dataset.tab); }; });
+
+if (EID) { if (L.Auth.token()) start(); else showLogin(); }
+</script>
+</body>
+</html>
