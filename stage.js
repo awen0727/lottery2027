@@ -3,6 +3,7 @@
   'use strict';
   var $ = L.$, el = L.el;
   var EID = L.qs('e');
+  var EMBED = !!L.qs('embed'), MUTE = !!L.qs('mute'); // PowerPoint 增益集會帶這兩個參數
   var W = 1920, H = 1080;
 
   /* ---------- 版面縮放：任何尺寸（含 PPT 內嵌）都維持 16:9 ---------- */
@@ -13,7 +14,7 @@
   addEventListener('resize', fit); fit();
   var cursorTimer;
   addEventListener('mousemove', function () { document.body.classList.add('cursor'); clearTimeout(cursorTimer); cursorTimer = setTimeout(function () { document.body.classList.remove('cursor'); }, 2500); });
-  addEventListener('dblclick', function () { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); else document.exitFullscreen(); });
+  addEventListener('dblclick', function () { if (EMBED) return; if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); else document.exitFullscreen(); });
 
   /* ---------- 音效（瀏覽器規定要先點一下才能出聲） ---------- */
   var Sound = {
@@ -60,8 +61,19 @@
       src.connect(hp); hp.connect(g2); g2.connect(c.destination); src.start(t);
     }
   };
-  $('#soundBtn').onclick = Sound.enable;
-  addEventListener('click', function (e) { if (e.target.id !== 'soundBtn' && !Sound.ctx) Sound.enable(); });
+  if (MUTE) $('#soundBtn').classList.add('hide');
+  else {
+    $('#soundBtn').onclick = Sound.enable;
+    addEventListener('click', function (e) { if (e.target.id !== 'soundBtn' && !Sound.ctx) Sound.enable(); });
+    if (EMBED) autoSound();
+  }
+  // PowerPoint 裡如果允許自動播放，就不用先點畫面；不允許時保留按鈕
+  function autoSound() {
+    try {
+      var c = new (window.AudioContext || window.webkitAudioContext)();
+      setTimeout(function () { if (c.state === 'running' && !Sound.ctx) { Sound.ctx = c; Sound.enable(); } else c.close(); }, 500);
+    } catch (e) { }
+  }
 
   /* ---------- 粒子特效 ---------- */
   var FX = (function () {

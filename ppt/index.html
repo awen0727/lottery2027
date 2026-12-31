@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽獎舞台（PowerPoint 增益集）</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<link rel="stylesheet" href="ppt.css">
+</head>
+<body>
+<iframe id="view" class="hide" title="抽獎舞台" allow="autoplay; fullscreen"></iframe>
+<button id="change" class="hide">更換活動</button>
+<main id="setup" class="hide">
+  <h1>選擇要抽獎的活動</h1>
+  <div id="list"></div>
+  <p id="status"></p>
+  <form id="manual">
+    <input id="url" placeholder="或貼上後台的舞台網址" autocomplete="off">
+    <button>使用</button>
+  </form>
+</main>
+<script src="ppt.js"></script>
+</body>
+</html>
