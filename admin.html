@@ -138,7 +138,7 @@
           <div data-pane="links" class="hide">
             <h2>現場要用的網址</h2>
             <div id="linkRows"></div>
-            <div class="warn" style="margin:10px 0 16px">舞台放進 PowerPoint（Windows）：下載 <a href="ppt/lottery-ppt-addin.zip">抽獎增益集</a>，解壓縮後執行「安裝.bat」，再開啟「抽獎投影片.pptx」選擇活動。備援方式：用瀏覽器開啟舞台網址，按 F11 全螢幕。</div>
+            <div class="warn" style="margin:10px 0 16px">要在 PowerPoint 裡抽獎：<a id="packLink" href="ppt/pack.html">製作抽獎播放包</a>，放入簡報後下載，交給播放的人點兩下就能用（Windows）。備援方式：用瀏覽器開啟舞台網址，按 F11 全螢幕。</div>
             <h2>查榜 QR Code</h2>
             <p class="muted">印在桌卡或放進簡報，來賓掃描後就能查詢中獎名單。</p>
             <div class="row" style="align-items:flex-start">
@@ -381,6 +381,7 @@ function renderLinks() {
   var id = cur.event_id;
   var links = [['舞台（大螢幕）', L.pageUrl('stage.html', id)], ['現場控制台', L.pageUrl('console.html', id)], ['查榜頁', L.pageUrl('board.html', id)]];
   if (cur.mode === 'line') links.push(['LINE 登記頁', L.pageUrl('line.html', id) + '　（來賓掃大螢幕的 QR Code 進入，不需另外發）']);
+  $('#packLink').href = 'ppt/pack.html?e=' + encodeURIComponent(id);
   var box = $('#linkRows'); box.replaceChildren();
   links.forEach(function (l) {
     var url = l[1].split('　')[0];

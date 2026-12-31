@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>製作抽獎播放包</title>
+<link rel="stylesheet" href="../app.css">
+<style>
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 60px; }
+  #msg:empty { display: none; }
+  #msg.error { color: var(--red); }
+  #make { width: 100%; font-size: 17px; padding: 13px; }
+  ol { padding-left: 1.4em; } li { margin-bottom: 6px; }
+</style>
+<script src="../config.js"></script>
+<script src="../common.js"></script>
+<script src="../vendor/jszip.min.js"></script>
+</head>
+<body>
+<main>
+  <h1>製作抽獎播放包</h1>
+  <p class="muted">做好後把下載的檔案交給播放的人，對方不用再設定活動。簡報只在這台電腦上處理，不會上傳。</p>
+  <form id="form">
+    <div class="panel">
+      <h2>1. 選擇活動</h2>
+      <select id="event" aria-label="活動"><option value="">讀取中…</option></select>
+    </div>
+    <div class="panel">
+      <h2>2. 放入你的簡報</h2>
+      <input id="file" type="file" accept=".pptx" aria-label="簡報檔">
+      <p class="muted">只收 .pptx。不選的話，會做一份只有抽獎畫面的簡報。</p>
+      <div class="field"><label for="after">抽獎畫面要放在第幾頁後面</label>
+        <input id="after" placeholder="例如 5。要放好幾處就寫 5, 12。留空放在最後" inputmode="numeric"></div>
+    </div>
+    <button id="make">下載播放包</button>
+    <p id="msg" role="status"></p>
+  </form>
+  <div class="panel hide" id="done">
+    <h2>交給播放的人</h2>
+    <ol>
+      <li>把 zip 放到播放的 Windows 電腦，按右鍵選「解壓縮全部」。</li>
+      <li>點兩下「1 開始播放.bat」，簡報會自動打開。</li>
+      <li>上方出現黃色列就按「啟用編輯」，看到抽獎畫面後按 F5 放映。</li>
+    </ol>
+    <p class="muted">如果 PowerPoint 裡看不到抽獎畫面，點兩下「2 備援 只開抽獎畫面.bat」，會直接全螢幕顯示。電腦需要連上網路，並且請在活動前用同一台電腦試一次。</p>
+  </div>
+</main>
+<script src="pptx-insert.js"></script>
+<script src="pack.js"></script>
+</body>
+</html>
