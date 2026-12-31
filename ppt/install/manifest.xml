@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="ContentApp">
+  <Id>60dad8f4-e36c-4b95-a3b8-7203650be6c7</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>抽獎平台 V2027</ProviderName>
+  <DefaultLocale>zh-TW</DefaultLocale>
+  <DisplayName DefaultValue="抽獎舞台"/>
+  <Description DefaultValue="把抽獎舞台直接顯示在投影片上"/>
+  <IconUrl DefaultValue="https://awen0727.github.io/lottery2027/ppt/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="https://awen0727.github.io/lottery2027/ppt/icon-64.png"/>
+  <SupportUrl DefaultValue="https://awen0727.github.io/lottery2027/admin.html"/>
+  <AppDomains>
+    <AppDomain>https://awen0727.github.io</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Presentation"/>
+  </Hosts>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="https://awen0727.github.io/lottery2027/ppt/index.html"/>
+    <RequestedWidth>960</RequestedWidth>
+    <RequestedHeight>540</RequestedHeight>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <AllowSnapshot>true</AllowSnapshot>
+</OfficeApp>

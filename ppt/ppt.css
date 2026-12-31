@@ -1,0 +1,18 @@
+html, body { margin: 0; height: 100%; background: #0b0806; overflow: hidden; color: #f3e3bb;
+  font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+.hide { display: none !important; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* 放左上角：右上角是 PowerPoint 自己的增益集選單 */
+#change { position: absolute; left: 8px; top: 8px; z-index: 2; opacity: .85; }
+#setup { box-sizing: border-box; height: 100%; overflow: auto; max-width: 640px; margin: 0 auto; padding: 24px 40px;
+  display: flex; flex-direction: column; justify-content: safe center; gap: 12px; }
+h1 { margin: 0; font-size: 22px; color: #ffd98a; text-align: center; }
+p { margin: 0; font-size: 14px; text-align: center; color: #cbb98c; }
+p.error { color: #ff9d8f; }
+#list { display: flex; flex-direction: column; gap: 8px; }
+button { font: inherit; font-size: 15px; cursor: pointer; color: #2b1c04; background: #e2b54e; border: 0; border-radius: 8px; padding: 9px 14px; }
+button:hover { background: #ffd98a; }
+#list button { display: flex; justify-content: space-between; gap: 12px; text-align: left; }
+#list small { flex: none; }
+form { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 8px; border: 1px solid #6b5426; background: #1b140b; color: inherit; }
